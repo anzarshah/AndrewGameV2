@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, viewport-fit=cover, user-scalable=no">
 <title>DENIAL BLASTER — Revenue Cycle Quest</title>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=IBM+Plex+Mono:wght@500;700&display=swap');
@@ -19,19 +19,22 @@
     --grid:#15205f;
   }
   *{ box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
-  html{ height:100%; height:100dvh; overscroll-behavior:none; }
+  html{
+    height:100%; height:100dvh; overscroll-behavior:none; touch-action:none;
+    -webkit-text-size-adjust:100%; text-size-adjust:100%;
+  }
   body{
     min-height:100%; min-height:100dvh; min-height:-webkit-fill-available;
-    overflow:hidden; background:#000;
+    overflow:hidden; background:#000; touch-action:none;
     padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
     font-family:'IBM Plex Mono','Courier New',monospace; color:var(--paper);
-    user-select:none; -webkit-user-select:none; touch-action:manipulation;
+    user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
   }
   .px{ font-family:'Press Start 2P',monospace; }
 
   #crt{
     position:fixed; inset:0; display:flex; flex-direction:column; overflow:hidden;
-    min-height:100dvh; min-height:-webkit-fill-available;
+    min-height:100dvh; min-height:-webkit-fill-available; touch-action:none;
     background:radial-gradient(ellipse at 50% 30%, var(--crt-navy) 0%, var(--crt-deep) 70%);
   }
   #crt::before{
@@ -48,7 +51,7 @@
   .screen{
     position:absolute; inset:0; display:none; flex-direction:column; align-items:center;
     z-index:50; padding:14px; text-align:center;
-    overflow-y:auto; -webkit-overflow-scrolling:touch;
+    overflow-y:auto; -webkit-overflow-scrolling:touch; touch-action:pan-y;
   }
   .screen.active{ display:flex; }
   .panel{
@@ -89,7 +92,8 @@
   .titleemail{
     width:92%; max-width:380px; margin-top:16px; padding:11px 12px;
     background:#101542; border:1px solid #2a3470; color:var(--paper);
-    font-family:'IBM Plex Mono',monospace; font-size:12.5px; text-align:center;
+    font-family:'IBM Plex Mono',monospace; font-size:16px; text-align:center;
+    touch-action:manipulation;
   }
   .titleemail:focus{ outline:2px solid var(--phosphor); }
   .titleemail::placeholder{ color:#5b6a96; }
@@ -158,7 +162,7 @@
   .leadbox input, .leadbox select{
     width:100%; margin-bottom:9px; padding:11px 12px;
     background:#101542; border:1px solid #2a3470; color:var(--paper);
-    font-family:'IBM Plex Mono',monospace; font-size:13px;
+    font-family:'IBM Plex Mono',monospace; font-size:16px; touch-action:manipulation;
   }
   .leadbox input:focus, .leadbox select:focus{ outline:2px solid var(--phosphor); }
   .leaderr{ color:var(--alert); font-size:11px; min-height:15px; margin-bottom:6px; }
@@ -249,6 +253,7 @@
     flex:1; min-width:0; min-height:52px; padding:14px 0; text-align:center; cursor:pointer;
     font-family:'Press Start 2P',monospace; font-size:clamp(10px,2.8vw,13px);
     border:2px solid var(--phosphor); color:var(--phosphor); background:rgba(8,14,58,.8);
+    touch-action:none; -webkit-user-select:none; user-select:none;
   }
   .ctl:active, .ctl.held{ background:rgba(39,232,255,.25); }
   .ctl.fire{ border-color:var(--alert); color:var(--alert); }
@@ -276,6 +281,12 @@
 
   /* phones & small tablets */
   @media (max-width:600px){
+    #controls.active{
+      display:grid; grid-template-columns:repeat(4,1fr); gap:6px;
+      padding:6px 8px calc(10px + env(safe-area-inset-bottom));
+    }
+    .padgroup{ display:contents; max-width:none; }
+    .ctl{ min-height:48px; padding:12px 0; font-size:clamp(9px,2.6vw,11px); }
     .screen{ padding:10px 8px; }
     .panel{ padding:12px 0; max-width:100%; }
     .hudrow .stat{ flex:1 1 30%; min-width:72px; text-align:center; }
@@ -501,11 +512,28 @@
   });
 })();
 function safeLog(){ try{ console.info.apply(console,arguments); }catch(e){} }
+/* block iOS pinch/double-tap zoom — main cause of touch getting "stuck" */
+(function preventMobileZoom(){
+  ['gesturestart','gesturechange','gestureend'].forEach(ev=>
+    document.addEventListener(ev,e=>e.preventDefault(),{passive:false}));
+  document.addEventListener('touchmove',e=>{
+    if(e.touches.length>1) e.preventDefault();
+  },{passive:false});
+  let lastTouchEnd=0;
+  document.addEventListener('touchend',e=>{
+    const t=e.target;
+    if(t&&t.closest&&t.closest('input,select,textarea,.titleemail,.leadbox')) return;
+    const now=Date.now();
+    if(now-lastTouchEnd<=320){ e.preventDefault(); }
+    lastTouchEnd=now;
+  },{passive:false});
+})();
 /* robust tap binding: handles click + touch, never double-fires */
 function tap(el,fn){
   if(!el) return;
   let last=0;
   const run=()=>{ try{ fn(); }catch(err){ __showErr((err&&err.message)||String(err)); } };
+  el.addEventListener('touchstart',e=>{ e.preventDefault(); },{passive:false});
   el.addEventListener('touchend',e=>{ e.preventDefault(); last=Date.now(); run(); },{passive:false});
   el.addEventListener('click',()=>{ if(Date.now()-last<500) return; run(); });
 }
@@ -807,8 +835,16 @@ function resize(){
   cv.width=W*DPR; cv.height=H*DPR;
   ctx.setTransform(DPR,0,0,DPR,0,0);
 }
+function releaseAllKeys(){
+  keys.left=keys.right=keys.thrust=keys.fire=false;
+  document.querySelectorAll('.ctl').forEach(el=>{
+    delete el.dataset.held;
+    el.classList.remove('held');
+  });
+}
 function syncLayout(){
   document.documentElement.style.setProperty('--vh', ((window.visualViewport&&window.visualViewport.height)||window.innerHeight)*0.01+'px');
+  if(window.visualViewport && window.visualViewport.scale>1.01) releaseAllKeys();
   resize();
 }
 window.addEventListener('resize',syncLayout);
@@ -2630,15 +2666,43 @@ document.addEventListener('keyup',e=>{
 });
 function bindHold(id,on,off){
   const b=$(id);
-  b.addEventListener('pointerdown',e=>{ e.preventDefault(); b.classList.add('held'); on(); });
-  ['pointerup','pointerleave','pointercancel'].forEach(ev=>
-    b.addEventListener(ev,()=>{ b.classList.remove('held'); off&&off(); }));
+  if(!b) return;
+  const press=(e)=>{
+    e.preventDefault();
+    if(b.dataset.held) return;
+    b.dataset.held='1';
+    b.classList.add('held');
+    on();
+    if(b.setPointerCapture && e.pointerId!=null){
+      try{ b.setPointerCapture(e.pointerId); }catch(_){}
+    }
+  };
+  const release=(e)=>{
+    if(e && e.pointerId!=null && b.hasPointerCapture && b.hasPointerCapture(e.pointerId)){
+      try{ b.releasePointerCapture(e.pointerId); }catch(_){}
+    }
+    if(!b.dataset.held) return;
+    delete b.dataset.held;
+    b.classList.remove('held');
+    off&&off();
+  };
+  b.addEventListener('pointerdown',press);
+  b.addEventListener('pointerup',release);
+  b.addEventListener('pointercancel',release);
+  b.addEventListener('lostpointercapture',release);
 }
 bindHold('btnL',()=>keys.left=true, ()=>keys.left=false);
 bindHold('btnR',()=>keys.right=true,()=>keys.right=false);
 bindHold('btnJ',()=>keys.thrust=true,()=>keys.thrust=false);
 bindHold('btnF',()=>keys.fire=true, ()=>keys.fire=false);
-$('aibtn').addEventListener('pointerdown',e=>{ e.preventDefault(); useAI(); });
+window.addEventListener('blur',releaseAllKeys);
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) releaseAllKeys(); });
+document.addEventListener('touchcancel',releaseAllKeys,{passive:true});
+(function(){
+  let aiLast=0;
+  function aiTap(e){ e.preventDefault(); if(Date.now()-aiLast<400) return; aiLast=Date.now(); useAI(); }
+  $('aibtn').addEventListener('pointerdown',aiTap);
+})();
 tap($('btn-boot'),  startGame);
 tap($('btn-engage'),beginStage);
 tap($('btn-replay'),startGame);
